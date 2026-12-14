@@ -30,30 +30,26 @@ const gl=$('c').getContext('webgl');
 const sh=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s};
 const pr=gl.createProgram();
 gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0,1);}'));
-gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision highp float;varying vec2 v;uniform sampler2D d,n,w;uniform vec2 s;uniform float cl;
+gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision highp float;varying vec2 v;uniform sampler2D d,n;uniform vec2 s;
 void main(){float lon=(v.x-.5)*6.2831853,lat=(.5-v.y)*3.1415927;
 float h=sin(lat)*sin(s.y)+cos(lat)*cos(s.y)*cos(lon-s.x);
-float k=smoothstep(-.105,.05,h),c=texture2D(w,v).a*cl;
-vec3 dc=mix(texture2D(d,v).rgb,vec3(1),c*.85),nc=texture2D(n,v).rgb*(1.-c*.5);
-gl_FragColor=vec4(mix(nc,dc,k),1);}`));
+float k=smoothstep(-.105,.05,h);
+gl_FragColor=vec4(mix(texture2D(n,v).rgb,texture2D(d,v).rgb,k),1);}`));
 gl.linkProgram(pr);gl.useProgram(pr);
 gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
 gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
 const U=k=>gl.getUniformLocation(pr,k);
-const tex=['d','n','w'].map((k,i)=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);
+const tex=['d','n'].map((k,i)=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);
   for(const [a,b] of [['WRAP_S','CLAMP_TO_EDGE'],['WRAP_T','CLAMP_TO_EDGE'],['MIN_FILTER','LINEAR']])gl.texParameteri(gl.TEXTURE_2D,gl['TEXTURE_'+a],gl[b]);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));gl.uniform1i(U(k),i);return t});
 function load(i,url,done){const im=new Image();im.crossOrigin='anonymous';
   im.onload=()=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tex[i]);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);done&&done();draw()};
   im.onerror=()=>$('status').textContent='Bild nicht geladen: '+url;im.src=url}
-let month='', clouds=false;
-function loadClouds(){if(navigator.onLine)load(2,'https://clouds.matteason.co.uk/images/2048x1024/clouds-alpha.png?'+Math.floor(Date.now()/108e5),()=>clouds=true)}
+let month='';
 function draw(){
   const t=when(), s=sun(t), m=ymd(t,'UTC').slice(5,7);
   if(m!==month){month=m;load(0,`img/day-${m}.jpg`)}
-  const show=clouds&&navigator.onLine&&Math.abs(t-Date.now())<108e5;
-  gl.uniform2f(U('s'),s.lon*R,s.dec*R);gl.uniform1f(U('cl'),show?1:0);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-  $('status').textContent=show?'Aktuelle Wolken eingeblendet.':'Ohne Wolken (offline oder mehr als 3 h von jetzt entfernt).';
+  gl.uniform2f(U('s'),s.lon*R,s.dec*R);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   $('shown').textContent='Karte: '+new Date(t).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'});
   info(t);
 }
@@ -84,7 +80,6 @@ $('dt').onchange=()=>{const v=Date.parse($('dt').value);if(!isNaN(v)){live=false
 $('slider').oninput=draw;
 $('now').onclick=()=>{live=true;$('slider').value=0;setBase(Date.now());draw()};
 setInterval(()=>{if(live){setBase(Date.now());draw()}},6e4);
-setInterval(loadClouds,108e5);addEventListener('online',loadClouds);addEventListener('offline',draw);
 fetch('cities.json').then(r=>r.json()).then(c=>cities=c);
-setBase(base);load(1,'img/night.jpg');loadClouds();draw();
+setBase(base);load(1,'img/night.jpg');draw();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');navigator.serviceWorker.ready.then(()=>$('status').title='offline bereit')}
