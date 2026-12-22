@@ -17,8 +17,8 @@ small{color:#93a7c4}
 </style></head><body>
 <div id="map"><canvas id="c" width="2048" height="1024"></canvas><div id="dots"></div></div>
 <main>
-<div class="row"><input type="datetime-local" id="dt"><button id="now">Jetzt</button><strong id="shown"></strong></div>
-<div class="row"><small>−24 h</small><input type="range" id="slider" min="-24" max="24" step="0.25" value="0"><small>+24 h</small></div>
+<div class="row"><input type="datetime-local" id="dt"><button id="now">Jetzt</button><button id="mode">Modus: 24 h</button><strong id="shown"></strong></div>
+<div class="row"><small id="lo">−24 h</small><input type="range" id="slider" min="-24" max="24" step="0.25" value="0"><small id="hi">+24 h</small></div>
 <div class="row"><input id="q" placeholder="Stadt suchen, oder in die Karte tippen" autocomplete="off"></div>
 <div id="hits"></div>
 <h2 id="name"></h2><div id="detail"></div>

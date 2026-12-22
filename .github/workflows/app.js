@@ -23,7 +23,14 @@ function day(p,t){
 }
 let cities=[], favs=[], sel={name:'Berlin',lat:52.52,lng:13.405,tz:'Europe/Berlin'}, base=Date.now(), live=true;
 try{favs=JSON.parse(localStorage.favs||'[]')}catch(e){}
-const when=()=>base+$('slider').value*36e5;
+let yearMode=false;
+const yr=()=>new Date(base).getFullYear(), doy=ms=>Math.floor((ms-Date.UTC(new Date(ms).getFullYear(),0,1))/864e5);
+// Jahresmodus: wahrer Mittag am gewählten Ort, Regler = Tage seit 1. Januar
+function when(){
+  if(!yearMode)return base+$('slider').value*36e5;
+  let t=Date.UTC(yr(),0,1,12)+$('slider').value*864e5-sel.lng*24e4;
+  return t-sun(t).eot*6e4;
+}
 
 // Karte
 const gl=$('c').getContext('webgl');
@@ -50,7 +57,7 @@ function draw(){
   const t=when(), s=sun(t), m=ymd(t,'UTC').slice(5,7);
   if(m!==month){month=m;load(0,`img/day-${m}.jpg`)}
   gl.uniform2f(U('s'),s.lon*R,s.dec*R);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-  $('shown').textContent='Karte: '+new Date(t).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'});
+  $('shown').textContent=yearMode?'Karte: '+new Date(t).toLocaleDateString('de-DE',{timeZone:sel.tz,day:'numeric',month:'long',year:'numeric'})+', wahrer Mittag in '+sel.name:'Karte: '+new Date(t).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'});
   info(t);
 }
 const el=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
@@ -76,10 +83,13 @@ const de={'münchen':'munich','köln':'cologne','wien':'vienna','nürnberg':'nur
 $('q').oninput=()=>{let q=$('q').value.trim().toLowerCase();q=norm(de[q]||q);$('hits').textContent='';if(q.length<2)return;
   cities.filter(c=>norm(c.name).startsWith(q)).slice(0,8).forEach(c=>{const b=el('button',`${c.name}, ${c.country}`);b.onclick=()=>{sel=c;$('q').value='';$('hits').textContent='';draw()};$('hits').append(b)})};
 function setBase(ms){base=ms;$('dt').value=new Date(ms-new Date(ms).getTimezoneOffset()*6e4).toISOString().slice(0,16)}
-$('dt').onchange=()=>{const v=Date.parse($('dt').value);if(!isNaN(v)){live=false;base=v;$('slider').value=0;draw()}};
+$('dt').onchange=()=>{const v=Date.parse($('dt').value);if(!isNaN(v)){live=false;base=v;$('slider').value=yearMode?doy(v):0;draw()}};
+$('mode').onclick=()=>{yearMode=!yearMode;const sl=$('slider');
+  sl.min=yearMode?0:-24;sl.max=yearMode?365:24;sl.step=yearMode?.1:.25;sl.value=yearMode?doy(base):0;
+  $('mode').textContent=yearMode?'Modus: Jahr':'Modus: 24 h';$('lo').textContent=yearMode?'1. Jan':'−24 h';$('hi').textContent=yearMode?'31. Dez':'+24 h';draw()};
 $('slider').oninput=draw;
-$('now').onclick=()=>{live=true;$('slider').value=0;setBase(Date.now());draw()};
-setInterval(()=>{if(live){setBase(Date.now());draw()}},6e4);
+$('now').onclick=()=>{live=true;setBase(Date.now());$('slider').value=yearMode?doy(base):0;draw()};
+setInterval(()=>{if(live&&!yearMode){setBase(Date.now());draw()}},6e4);
 fetch('cities.json').then(r=>r.json()).then(c=>cities=c);
 setBase(base);load(1,'img/night.jpg');draw();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');navigator.serviceWorker.ready.then(()=>$('status').title='offline bereit')}
